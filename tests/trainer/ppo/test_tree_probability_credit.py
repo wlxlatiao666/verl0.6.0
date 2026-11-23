@@ -40,7 +40,7 @@ def batch(logprobs=None):
 
 def test_probability_weights_apply_to_existing_advantages_and_mask():
     data = compute(batch())
-    weights = torch.tensor([5/12, 1/6, 5/12, .8, .2, 1.])
+    weights = torch.tensor([5/4, 1/2, 5/4, 1.6, .4, 1.])
     torch.testing.assert_close(data.batch['tree_leaf_weights'], weights)
     # Leaf reward baseline is still the original unweighted prompt mean/std.
     rewards = torch.tensor([1.,0.,1.,0.,1.,0.])
@@ -62,7 +62,7 @@ def test_deep_paths_do_not_underflow_and_groups_survive_row_reordering():
     data = compute(data)
     for root in ('a','b','topup'):
         selected = data.non_tensor_batch['tree_root_ids'] == root
-        assert data.batch['tree_leaf_weights'][selected].sum().item() == pytest.approx(1.)
+        assert data.batch['tree_leaf_weights'][selected].sum().item() == pytest.approx(float(selected.sum()))
     assert torch.isfinite(data.batch['advantages']).all()
 
 
@@ -80,9 +80,42 @@ def test_shared_prefix_uses_leaf_probability_without_descendant_division():
     data = compute(batch())
     # Tree A root score is mean(mean(1, 0), 1) = .75.
     # Its three leaf copies retain the same node advantage times each leaf's
-    # probability; no additional division by the three descendants is allowed.
+    # mean-one probability weight; no descendant division is applied.
     rewards = torch.tensor([1., 0., 1., 0., 1., 0.])
     root_advantage = (.75 - rewards.mean()) / (rewards.std() + 1e-6)
-    weights = torch.tensor([5/12, 1/6, 5/12])
+    weights = torch.tensor([5/4, 1/2, 5/4])
     torch.testing.assert_close(data.batch['advantages'][:3, 0], root_advantage * weights)
-    torch.testing.assert_close(data.batch['advantages'][:3, 0].sum(), root_advantage)
+    torch.testing.assert_close(data.batch['advantages'][:3, 0].mean(), root_advantage)
+
+
+@pytest.mark.parametrize('n_leaves', [2, 16])
+def test_equal_probability_tree_leaves_and_topup_have_unit_weights(n_leaves):
+    # A tree and an independent top-up share a prompt. The root's advantage
+    # differs from its leaves; equal path probabilities must not scale either.
+    rewards = torch.tensor([float(i % 2) for i in range(n_leaves)] + [1.])
+    response_mask = torch.ones(n_leaves + 1, 2)
+    response_mask[-1, 1] = 0
+    token_rewards = torch.zeros(n_leaves + 1, 2)
+    token_rewards[:-1, 1] = rewards[:-1]
+    token_rewards[-1, 0] = rewards[-1]
+    data = SimpleNamespace(
+        batch={'response_mask': response_mask, 'token_level_rewards': token_rewards},
+        non_tensor_batch={
+            'unique_segments': [[1]] * (n_leaves + 2),
+            'leaf_segment_indices': [[0, i + 1] for i in range(n_leaves)] + [[n_leaves + 1]],
+            'uid': np.array(['same'] * (n_leaves + 1), dtype=object),
+            'tree_root_ids': np.array(['tree'] * n_leaves + ['topup']),
+            'tree_leaf_logprobs': np.array([-10000.] * n_leaves + [0.]),
+        },
+        meta_info={},
+    )
+    data = compute(data)
+    torch.testing.assert_close(data.batch['tree_leaf_weights'], torch.ones(n_leaves + 1))
+    assert data.batch['tree_leaf_weights'][:-1].sum().item() == pytest.approx(n_leaves)
+    std = rewards.std() + 1e-6
+    root_advantage = (rewards[:-1].mean() - rewards.mean()) / std
+    expected = torch.zeros_like(response_mask)
+    expected[:-1, 0] = root_advantage
+    expected[:-1, 1] = (rewards[:-1] - rewards.mean()) / std
+    expected[-1, 0] = (rewards[-1] - rewards.mean()) / std
+    torch.testing.assert_close(data.batch['advantages'], expected)

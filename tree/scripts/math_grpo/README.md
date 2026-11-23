@@ -35,8 +35,12 @@ bash tree/scripts/math_grpo/treepr.sh
 
 两组树实验复用上述优化设置。TreePR 沿用仓库既有算法：
 `proc_agg_mode=raw`、local/global 权重各 0.5，替换标准 outcome-only
-优势，再乘每棵根树内归一化的叶路径分叉概率权重；不再除以
-`descendant_count`。独立补齐样本作为单叶树，叶权重为 1。
+优势，再乘每棵根树内均值为 1 的叶路径分叉概率权重：
+`w_i = L * softmax(path_logprob)_i`，其中 `L` 为该棵树的实际叶子数。
+因此每棵树的叶权重总和为 `L`；等概率叶子的权重均为 1，独立补齐样本
+作为单叶树，权重也为 1。保留叶子间的路径概率比例，不再除以
+`descendant_count`；actor 仍按 sequence 求均值，不会因树内权重归一化
+额外缩小树样本的总贡献。
 两组树均使用 entropy 分叉、最小段长 64、P80 阈值校准（初始及每 10 步）、
 校准采样的 temperature、top_p、top_k 与正式 rollout 对齐。
 有放回分支采样；不足叶子从原问题独立采样补齐。所有根共享原题 UID。

@@ -284,8 +284,10 @@ def compute_tree_process_advantage(data: DataProto, proc_agg_mode: str = "raw", 
         Each leaf's response tokens are filled with the advantage of the segment
         they belong to, then multiplied by response_mask to zero out padding.
         Segments shared across multiple leaves start with the same advantage.
-        Finally each leaf is weighted by its normalized product of branch-token
-        sampling probabilities within its actual tree (not its prompt group).
+        Finally each leaf is weighted by its product of branch-token sampling
+        probabilities, normalized to mean 1 within its actual tree (not its
+        prompt group). A tree with L leaves has total weight L; a single-leaf
+        top-up retains weight 1.
     """
     if logger.isEnabledFor(logging.DEBUG):
         logger.debug(f"[DEBUG] [compute_tree_process_advantage] Start")
@@ -558,6 +560,8 @@ def compute_tree_process_advantage(data: DataProto, proc_agg_mode: str = "raw", 
 
     # Weight the existing advantages only; reward propagation and local/global
     # baselines remain unchanged. Root IDs distinguish trees sharing a prompt.
+    # Normalize to mean 1 so the actor's sequence-mean loss does not shrink a
+    # tree's total contribution relative to independent single-leaf top-ups.
     leaf_logprobs = torch.as_tensor(
         data.non_tensor_batch["tree_leaf_logprobs"], dtype=torch.float64, device=device)
     root_ids = data.non_tensor_batch["tree_root_ids"]
@@ -571,7 +575,7 @@ def compute_tree_process_advantage(data: DataProto, proc_agg_mode: str = "raw", 
         root_to_rows[root_id].append(row)
     for rows in root_to_rows.values():
         rows_t = torch.tensor(rows, dtype=torch.long, device=device)
-        leaf_weights[rows_t] = torch.softmax(leaf_logprobs[rows_t], dim=0).float()
+        leaf_weights[rows_t] = (torch.softmax(leaf_logprobs[rows_t], dim=0) * len(rows)).float()
     data.batch["tree_leaf_weights"] = leaf_weights
     token_advantages = token_advantages * leaf_weights.unsqueeze(-1)
     token_advantages = token_advantages * response_mask

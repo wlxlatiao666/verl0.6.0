@@ -105,7 +105,8 @@ def test_treepr_roots_share_only_global_statistics():
           'unique_segments':segments,'leaf_segment_indices':paths,
           'tree_leaf_logprobs':np.zeros(4), 'tree_root_ids':np.array(['a','a','b','b'])})
     out=compute_tree_process_advantage(data)
-    expected=.125/(torch.tensor([0.,0.,1.,1.]).std()+1e-6)
+    torch.testing.assert_close(out.batch['tree_leaf_weights'], torch.ones(4))
+    expected=.25/(torch.tensor([0.,0.,1.,1.]).std()+1e-6)
     assert torch.allclose(out.batch['advantages'][:2], torch.full((2,2),-expected))
     assert torch.allclose(out.batch['advantages'][2:], torch.full((2,2),expected))
 
