@@ -253,7 +253,9 @@ class vLLMRollout(BaseRollout):
                                 int(_tree_cfg.get("max_tree_depth", 3))),
                 min_seg_length=int(_tree_cfg.get("min_seg_length", 10)),
                 branch_sampling=str(_tree_cfg.get("branch_sampling", "sample")),
-                branch_temperature=float(_tree_cfg.get("branch_temperature", 1.0)),
+                # Forward only for legacy-config deprecation reporting.
+                # Branch sampling reuses self.sampling_params without re-tempering.
+                branch_temperature=_tree_cfg.get("branch_temperature", None),
             )
             logger.info(f"[TreeRollout] TreeSearchParams enabled: {self.sampling_params.tree_search_params}")
 

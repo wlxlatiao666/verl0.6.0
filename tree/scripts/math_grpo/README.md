@@ -43,7 +43,12 @@ bash tree/scripts/math_grpo/treepr.sh
 额外缩小树样本的总贡献。
 两组树均使用 entropy 分叉、最小段长 64、P80 阈值校准（初始及每 10 步）、
 校准采样的 temperature、top_p、top_k 与正式 rollout 对齐。
-有放回分支采样；不足叶子从原问题独立采样补齐。所有根共享原题 UID。
+有放回分支采样直接复用常规 rollout 经 `temperature`、`top_p`、`top_k`
+处理后的概率分布，不再额外调温；分叉概率记录也使用同一分布。
+仅通过 `actor_rollout_ref.rollout.temperature/top_p/top_k` 配置三项参数，
+阈值校准、分叉 token 抽取及后续续写保持一致。旧 `branch_temperature`
+仅用于兼容读取，会提示弃用且不再生效。
+不足叶子从原问题独立采样补齐。所有根共享原题 UID。
 每题回答预算相同，但树组额外有阈值校准成本，并非等 FLOPs 实验。
 
 ## 配置与输出

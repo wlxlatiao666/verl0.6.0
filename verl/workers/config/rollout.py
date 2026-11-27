@@ -125,13 +125,14 @@ class TreeSearchConfig(BaseConfig):
     threshold_stats_max_tokens: int = 64
     # How branch-continuation tokens are chosen at a branch point (B2):
     #   "sample" — sample branching_factor DISTINCT tokens without replacement
-    #              from softmax(logprobs / branch_temperature). Diverse,
-    #              on-policy siblings (recommended: sibling contrast is what the
-    #              segment-level advantage feeds on).
+    #              from the rollout temperature/top-k/top-p distribution.
+    #   "sample_with_replacement" — independent categorical draws from that
+    #              same distribution; repeated tokens are retained.
     #   "topk"   — legacy deterministic top-k (near-duplicate siblings).
     branch_sampling: str = "sample"
-    # Temperature applied to the branch-point distribution before sampling.
-    branch_temperature: float = 1.0
+    # Deprecated compatibility field, ignored by vLLM. Configure temperature,
+    # top_p and top_k on rollout; branches reuse that processed distribution.
+    branch_temperature: Optional[float] = None
 
 
 @dataclass

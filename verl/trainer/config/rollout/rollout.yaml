@@ -301,7 +301,8 @@ tree_search:
   num_roots: 1
   threshold_stats_quantile: 0.8
   branch_sampling: sample
-  branch_temperature: 1.0
+  # Deprecated, ignored. Branches reuse rollout temperature/top_p/top_k.
+  branch_temperature: null
 
   # Fill each prompt to branching_factor ** max_tree_depth responses with
   # conventional samples. This fixed target is also used for PPO batch sizing.

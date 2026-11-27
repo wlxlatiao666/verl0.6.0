@@ -110,10 +110,11 @@ def test_treepr_roots_share_only_global_statistics():
     assert torch.allclose(out.batch['advantages'][:2], torch.full((2,2),-expected))
     assert torch.allclose(out.batch['advantages'][2:], torch.full((2,2),expected))
 
-@pytest.mark.parametrize("top_p,top_k", [(0.8,20), (1.0,-1), (0.9,50)])
-def test_entropy_quantile_prepass(top_p,top_k):
+@pytest.mark.parametrize("temperature,top_p,top_k", [(0.7,1.0,20), (0.7,0.8,20), (1.0,1.0,-1), (1.2,0.9,50)])
+def test_entropy_quantile_prepass(temperature,top_p,top_k):
     obj=make_rollout(False)
     obj.config.tree_search.threshold_stats_quantile=.9
+    obj.sampling_params.temperature=temperature
     obj.sampling_params.top_p=top_p
     obj.sampling_params.top_k=top_k
     def generate(**kw):

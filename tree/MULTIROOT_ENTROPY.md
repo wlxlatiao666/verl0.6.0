@@ -13,8 +13,10 @@ segment output length >= 64, depth < 3, remaining leaf capacity, and entropy
 strictly above the current threshold. No probe or WAAD is used.
 
 Candidate tokens use sample_with_replacement: two independent categorical
-draws from softmax(logprobs / branch_temperature), temperature 1. Repeated
-tokens are retained as separate children. This is not top-k or Gumbel-top-k.
+draws from the ordinary rollout distribution after temperature, top-k and top-p
+processing. There is no second branch temperature; legacy branch_temperature
+settings are ignored with a deprecation warning. Repeated tokens are retained
+as separate children. This is not top-k or Gumbel-top-k.
 Each seeded root receives a reproducible distinct seed; seeded children also
 receive separate streams. Mutable tree parameters are deep-copied per root.
 

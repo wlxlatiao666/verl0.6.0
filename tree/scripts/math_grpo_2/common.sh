@@ -81,7 +81,6 @@ command=(
     actor_rollout_ref.rollout.tree_search.max_tree_depth=4
     actor_rollout_ref.rollout.tree_search.branch_trigger_mode=entropy
     actor_rollout_ref.rollout.tree_search.branch_sampling=sample_with_replacement
-    actor_rollout_ref.rollout.tree_search.branch_temperature=1.0
     actor_rollout_ref.rollout.tree_search.min_seg_length=64
     actor_rollout_ref.rollout.tree_search.entropy_threshold=0.8
     actor_rollout_ref.rollout.tree_search.threshold_stats_quantile=0.8
